@@ -62,7 +62,16 @@ module.exports = ({ Movie }) => {
     updateMovie: async (req, res) => {
       try {
         const movieId = req.params.id;
-        const parsedData = JSON.parse(req.body.data);
+        let parsedData;
+        
+        try {
+          parsedData = JSON.parse(req.body.data);
+        } catch (jsonError) {
+          return res.status(400).json({ 
+            error: "Dữ liệu cập nhật không hợp lệ (JSON)",
+            details: jsonError.message 
+          });
+        }
 
         // Nếu có file mới thì thêm path ảnh mới
         if (req.file) {
@@ -81,7 +90,7 @@ module.exports = ({ Movie }) => {
           return res.status(404).json({ error: "Phim không tồn tại" });
         }
 
-        res.json(updatedMovie);
+        res.status(200).json(updatedMovie);
       } catch (err) {
         console.error("Lỗi cập nhật phim:", err);
         res.status(500).json({ error: "Lỗi máy chủ" });

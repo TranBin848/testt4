@@ -1,4 +1,5 @@
-const mongoose = require('mongoose'); 
+const mongoose = require('mongoose');
+const createMovieController = require('../../controllers/movieController');
 
 describe("updateMovie Controller", () => {
   let mockReq;

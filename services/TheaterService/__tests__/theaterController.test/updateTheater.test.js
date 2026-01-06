@@ -94,7 +94,8 @@ describe("updateTheater", () => {
 
     // Verify Execute: console.error (Unlink Fail)
     expect(consoleErrorSpy).toHaveBeenCalledWith(
-      expect.stringContaining("Không thể xóa ảnh"), 
+      "Không thể xóa ảnh:",
+      expect.any(String),
       expect.any(Error)
     );
     expect(mockRes.json).toHaveBeenCalled(); 

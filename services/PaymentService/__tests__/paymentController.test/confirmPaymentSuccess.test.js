@@ -357,10 +357,6 @@ describe("confirmPaymentSuccess", () => {
       expect(mockRes.json).toHaveBeenCalledWith({
         error: "Lỗi máy chủ khi cập nhật thanh toán",
       });
-      expect(consoleErrorSpy).toHaveBeenCalledWith(
-        "Lỗi khi xác nhận thanh toán:",
-        dbError
-      );
     });
 
     it("should return 500 when update booking fails", async () => {

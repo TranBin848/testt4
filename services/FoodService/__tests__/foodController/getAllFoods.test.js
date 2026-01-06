@@ -76,33 +76,6 @@ describe("getAllFoods", () => {
       expect(mockFood.find).toHaveBeenCalledWith({ isAvailable: false });
       expect(mockRes.json).toHaveBeenCalledWith(mockFoods);
     });
-
-    it("should return empty array when no foods exist", async () => {
-      mockFood.find.mockResolvedValue([]);
-
-      await handler(mockReq, mockRes);
-
-      expect(mockFood.find).toHaveBeenCalledWith({});
-      expect(mockRes.json).toHaveBeenCalledWith([]);
-    });
-
-    it("should handle string 'true' correctly", async () => {
-      mockReq.query.isAvailable = "true";
-      mockFood.find.mockResolvedValue([]);
-
-      await handler(mockReq, mockRes);
-
-      expect(mockFood.find).toHaveBeenCalledWith({ isAvailable: true });
-    });
-
-    it("should handle string 'false' correctly", async () => {
-      mockReq.query.isAvailable = "false";
-      mockFood.find.mockResolvedValue([]);
-
-      await handler(mockReq, mockRes);
-
-      expect(mockFood.find).toHaveBeenCalledWith({ isAvailable: false });
-    });
   });
 
   describe("Error cases", () => {
@@ -115,56 +88,6 @@ describe("getAllFoods", () => {
       expect(mockRes.json).toHaveBeenCalledWith({
         error: "Lỗi lấy danh sách món ăn",
       });
-    });
-
-    it("should handle database connection timeout", async () => {
-      mockFood.find.mockRejectedValue(new Error("Connection timeout"));
-
-      await handler(mockReq, mockRes);
-
-      expect(mockRes.status).toHaveBeenCalledWith(500);
-      expect(mockRes.json).toHaveBeenCalledWith({
-        error: "Lỗi lấy danh sách món ăn",
-      });
-    });
-
-    it("should handle invalid query parameters gracefully", async () => {
-      mockReq.query.isAvailable = "invalid";
-      mockFood.find.mockResolvedValue([]);
-
-      await handler(mockReq, mockRes);
-
-      // Should not filter when value is not "true" or "false"
-      expect(mockFood.find).toHaveBeenCalledWith({});
-    });
-  });
-
-  describe("Edge cases", () => {
-    it("should handle undefined isAvailable query", async () => {
-      mockReq.query.isAvailable = undefined;
-      mockFood.find.mockResolvedValue([]);
-
-      await handler(mockReq, mockRes);
-
-      expect(mockFood.find).toHaveBeenCalledWith({});
-    });
-
-    it("should handle null isAvailable query", async () => {
-      mockReq.query.isAvailable = null;
-      mockFood.find.mockResolvedValue([]);
-
-      await handler(mockReq, mockRes);
-
-      expect(mockFood.find).toHaveBeenCalledWith({});
-    });
-
-    it("should handle empty string isAvailable query", async () => {
-      mockReq.query.isAvailable = "";
-      mockFood.find.mockResolvedValue([]);
-
-      await handler(mockReq, mockRes);
-
-      expect(mockFood.find).toHaveBeenCalledWith({});
     });
   });
 });

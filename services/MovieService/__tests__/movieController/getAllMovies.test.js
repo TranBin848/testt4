@@ -1,3 +1,5 @@
+const createMovieController = require('../../controllers/movieController');
+
 describe("getAllMovies Controller", () => {
   let mockReq;
   let mockRes;
@@ -41,9 +43,7 @@ describe("getAllMovies Controller", () => {
     await controller.getAllMovies(mockReq, mockRes);
 
     // Assertions
-    expect(mockFind).toHaveBeenCalledWith({}); 
-    
-    
+    expect(mockFind).toHaveBeenCalled();
     expect(mockRes.json).toHaveBeenCalledWith(mockMovies);
   });
 

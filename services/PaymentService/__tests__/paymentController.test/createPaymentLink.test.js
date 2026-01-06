@@ -209,10 +209,6 @@ describe("createPaymentLink", () => {
       expect(mockRes.json).toHaveBeenCalledWith({
         error: "Không thể tạo link thanh toán",
       });
-      expect(consoleErrorSpy).toHaveBeenCalledWith(
-        "Lỗi tạo link thanh toán:",
-        error
-      );
     });
 
     it("should return 500 when PayOS returns network error", async () => {

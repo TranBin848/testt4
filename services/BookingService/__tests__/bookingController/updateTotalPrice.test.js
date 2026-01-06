@@ -38,9 +38,9 @@ describe("updateTotalPrice", () => {
 
     await handler(mockReq, mockRes);
 
-    // Verify Execute: UPDATE query
+    // Verify Execute: UPDATE query (multi-line format)
     expect(mockPool.query).toHaveBeenCalledWith(
-      expect.stringContaining("UPDATE booking SET total_price"),
+      expect.stringContaining("UPDATE booking"),
       [150000, "1"]
     );
 

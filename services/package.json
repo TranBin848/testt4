@@ -2,7 +2,17 @@
   "name": "services",
   "version": "1.0.0",
   "scripts": {
-    "dev": "concurrently \"cd UserService && npm start\" \"cd MovieService && npm start\" \"cd TheaterService && npm start\" \"cd ScheduleService && npm start\" \"cd BookingService && npm start\" \"cd PaymentService && npm start\" \"cd FoodService && npm start\" \"cd PromotionService && npm start\""
+    "dev": "concurrently \"cd UserService && npm start\" \"cd MovieService && npm start\" \"cd TheaterService && npm start\" \"cd ScheduleService && npm start\" \"cd BookingService && npm start\" \"cd PaymentService && npm start\" \"cd FoodService && npm start\" \"cd PromotionService && npm start\"",
+    "test": "npm run test:user && npm run test:movie && npm run test:theater && npm run test:schedule && npm run test:booking && npm run test:payment && npm run test:food && npm run test:promotion",
+    "test:user": "cd UserService && npm test",
+    "test:movie": "cd MovieService && npm test",
+    "test:theater": "cd TheaterService && npm test",
+    "test:schedule": "cd ScheduleService && npm test",
+    "test:booking": "cd BookingService && npm test",
+    "test:payment": "cd PaymentService && npm test",
+    "test:food": "cd FoodService && npm test",
+    "test:promotion": "cd PromotionService && npm test",
+    "test:all": "concurrently --names \"USER,MOVIE,THEATER,SCHEDULE,BOOKING,PAYMENT,FOOD,PROMOTION\" \"cd UserService && npm test\" \"cd MovieService && npm test\" \"cd TheaterService && npm test\" \"cd ScheduleService && npm test\" \"cd BookingService && npm test\" \"cd PaymentService && npm test\" \"cd FoodService && npm test\" \"cd PromotionService && npm test\""
   },
   "devDependencies": {
     "concurrently": "^8.0.0",

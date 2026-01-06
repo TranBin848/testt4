@@ -381,10 +381,12 @@ describe("MovieController", () => {
 
       await controller.updateMovie(mockReq, mockRes);
 
-      expect(mockRes.status).toHaveBeenCalledWith(500);
-      expect(mockRes.json).toHaveBeenCalledWith({
-        error: "Lỗi máy chủ",
-      });
+      expect(mockRes.status).toHaveBeenCalledWith(400);
+      expect(mockRes.json).toHaveBeenCalledWith(
+        expect.objectContaining({
+          error: "Dữ liệu cập nhật không hợp lệ (JSON)",
+        })
+      );
     });
   });
 

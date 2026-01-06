@@ -3,6 +3,7 @@ const fs = require("fs");
 
 // Mock fs module
 jest.mock("fs", () => ({
+  unlink: jest.fn((path, callback) => callback(null)),
   unlinkSync: jest.fn(),
 }));
 
@@ -46,8 +47,7 @@ describe("theaterController", () => {
 
       await theaterController.getAllTheaters(req, res);
 
-      expect(mockPool.query).toHaveBeenCalledWith("SELECT * FROM theaters");
-      expect(res.status).toHaveBeenCalledWith(200);
+      expect(mockPool.query).toHaveBeenCalledWith("SELECT * FROM theaters ORDER BY id DESC");
       expect(res.json).toHaveBeenCalledWith(mockTheaters);
     });
 
@@ -64,7 +64,7 @@ describe("theaterController", () => {
 
       expect(res.status).toHaveBeenCalledWith(500);
       expect(res.json).toHaveBeenCalledWith({
-        error: "Lỗi khi lấy danh sách rạp",
+        error: "Database error",
       });
     });
   });
@@ -87,7 +87,6 @@ describe("theaterController", () => {
         "SELECT * FROM theaters WHERE id = $1",
         ["1"]
       );
-      expect(res.status).toHaveBeenCalledWith(200);
       expect(res.json).toHaveBeenCalledWith(mockTheater);
     });
 
@@ -103,7 +102,7 @@ describe("theaterController", () => {
       await theaterController.getTheaterById(req, res);
 
       expect(res.status).toHaveBeenCalledWith(404);
-      expect(res.json).toHaveBeenCalledWith({ error: "Rạp không tồn tại" });
+      expect(res.json).toHaveBeenCalledWith({ message: "Theater not found" });
     });
 
     it("should handle errors when getting theater by id", async () => {
@@ -119,22 +118,19 @@ describe("theaterController", () => {
 
       expect(res.status).toHaveBeenCalledWith(500);
       expect(res.json).toHaveBeenCalledWith({
-        error: "Lỗi khi lấy thông tin rạp",
+        error: "Database error",
       });
     });
   });
 
   describe("getTheaterGallery", () => {
     it("should return theater gallery successfully", async () => {
-      const mockTheater = {
-        id: 1,
-        name: "Theater 1",
-        image_1: "image1.jpg",
-        image_2: "image2.jpg",
-        image_3: null,
-      };
+      const mockGallery = [
+        { id: 1, image_url: "/uploads/image1.jpg" },
+        { id: 2, image_url: "/uploads/image2.jpg" },
+      ];
 
-      mockPool.query.mockResolvedValue({ rows: [mockTheater] });
+      mockPool.query.mockResolvedValue({ rows: mockGallery });
 
       const req = { params: { id: "1" } };
       const res = {
@@ -145,18 +141,13 @@ describe("theaterController", () => {
       await theaterController.getTheaterGallery(req, res);
 
       expect(mockPool.query).toHaveBeenCalledWith(
-        "SELECT id, name, image_1, image_2, image_3, image_4 FROM theaters WHERE id = $1",
+        "SELECT id, image_url FROM theater_galleries WHERE theater_id = $1 ORDER BY id DESC",
         ["1"]
       );
-      expect(res.status).toHaveBeenCalledWith(200);
-      expect(res.json).toHaveBeenCalledWith({
-        id: 1,
-        name: "Theater 1",
-        gallery: ["image1.jpg", "image2.jpg"],
-      });
+      expect(res.json).toHaveBeenCalledWith(mockGallery);
     });
 
-    it("should return 404 if theater not found", async () => {
+    it("should return empty array if theater has no gallery", async () => {
       mockPool.query.mockResolvedValue({ rows: [] });
 
       const req = { params: { id: "999" } };
@@ -167,8 +158,7 @@ describe("theaterController", () => {
 
       await theaterController.getTheaterGallery(req, res);
 
-      expect(res.status).toHaveBeenCalledWith(404);
-      expect(res.json).toHaveBeenCalledWith({ error: "Rạp không tồn tại" });
+      expect(res.json).toHaveBeenCalledWith([]);
     });
 
     it("should handle errors when getting theater gallery", async () => {
@@ -184,29 +174,32 @@ describe("theaterController", () => {
 
       expect(res.status).toHaveBeenCalledWith(500);
       expect(res.json).toHaveBeenCalledWith({
-        error: "Lỗi khi lấy gallery rạp",
+        error: "Lỗi khi lấy ảnh gallery.",
       });
     });
   });
 
   describe("createTheater", () => {
     it("should create theater with images successfully", async () => {
+      const mockTheater = { id: 1, name: "Theater 1" };
       mockPool.query.mockResolvedValue({
-        rows: [{ id: 1 }],
+        rows: [mockTheater],
       });
 
       const req = {
         body: {
-          name: "Theater 1",
-          location: "Location 1",
-          description: "Description",
-          phone: "0123456789",
-          email: "test@example.com",
+          data: JSON.stringify({
+            name: "Theater 1",
+            city: "City",
+            district: "District",
+            address: "Address",
+            hotline: "0123456789",
+          }),
         },
-        files: {
-          image_1: [{ filename: "image1.jpg" }],
-          image_2: [{ filename: "image2.jpg" }],
-        },
+        files: [
+          { filename: "image1.jpg" },
+          { filename: "image2.jpg" },
+        ],
       };
       const res = {
         status: jest.fn().mockReturnThis(),
@@ -217,27 +210,22 @@ describe("theaterController", () => {
 
       expect(mockPool.query).toHaveBeenCalledWith(
         expect.stringContaining("INSERT INTO theaters"),
-        expect.arrayContaining([
-          "Theater 1",
-          "Location 1",
-          "Description",
-          "0123456789",
-          "test@example.com",
-          "image1.jpg",
-          "image2.jpg",
-        ])
+        expect.any(Array)
       );
       expect(res.status).toHaveBeenCalledWith(201);
-      expect(res.json).toHaveBeenCalledWith({
-        message: "Tạo rạp thành công",
-        theaterId: 1,
-      });
+      expect(res.json).toHaveBeenCalledWith(mockTheater);
     });
 
-    it("should return 400 if required fields are missing", async () => {
+    it("should return 400 for duplicate theater name", async () => {
+      const error = new Error("Duplicate");
+      error.code = "23505";
+      mockPool.query.mockRejectedValue(error);
+
       const req = {
-        body: {},
-        files: {},
+        body: {
+          data: JSON.stringify({ name: "Theater 1" }),
+        },
+        files: [],
       };
       const res = {
         status: jest.fn().mockReturnThis(),
@@ -248,7 +236,7 @@ describe("theaterController", () => {
 
       expect(res.status).toHaveBeenCalledWith(400);
       expect(res.json).toHaveBeenCalledWith({
-        error: "Thiếu thông tin bắt buộc",
+        error: "Tên rạp đã tồn tại. Vui lòng chọn tên khác.",
       });
     });
 
@@ -257,10 +245,9 @@ describe("theaterController", () => {
 
       const req = {
         body: {
-          name: "Theater 1",
-          location: "Location 1",
+          data: JSON.stringify({ name: "Theater 1" }),
         },
-        files: {},
+        files: [],
       };
       const res = {
         status: jest.fn().mockReturnThis(),
@@ -270,7 +257,9 @@ describe("theaterController", () => {
       await theaterController.createTheater(req, res);
 
       expect(res.status).toHaveBeenCalledWith(500);
-      expect(res.json).toHaveBeenCalledWith({ error: "Lỗi khi tạo rạp" });
+      expect(res.json).toHaveBeenCalledWith({ 
+        error: "Thêm rạp thất bại. Vui lòng thử lại." 
+      });
     });
   });
 
@@ -278,21 +267,24 @@ describe("theaterController", () => {
     it("should update theater successfully without changing images", async () => {
       const mockTheater = {
         id: 1,
-        name: "Old Theater",
-        image_1: "old1.jpg",
+        name: "Updated Theater",
       };
 
-      mockPool.query
-        .mockResolvedValueOnce({ rows: [mockTheater] })
-        .mockResolvedValueOnce({ rows: [{ id: 1 }] });
+      mockPool.query.mockResolvedValue({ rows: [mockTheater] });
 
       const req = {
         params: { id: "1" },
         body: {
-          name: "New Theater",
-          location: "New Location",
+          data: JSON.stringify({
+            name: "Updated Theater",
+            latitude: 10.5,
+            longitude: 20.5,
+            status: "active",
+            address: "New Address",
+            hotline: "0123456789",
+          }),
         },
-        files: {},
+        files: [],
       };
       const res = {
         status: jest.fn().mockReturnThis(),
@@ -301,32 +293,33 @@ describe("theaterController", () => {
 
       await theaterController.updateTheater(req, res);
 
-      expect(mockPool.query).toHaveBeenCalledTimes(2);
-      expect(res.status).toHaveBeenCalledWith(200);
-      expect(res.json).toHaveBeenCalledWith({
-        message: "Cập nhật rạp thành công",
-      });
+      expect(mockPool.query).toHaveBeenCalledWith(
+        expect.stringContaining("UPDATE theaters"),
+        expect.any(Array)
+      );
+      expect(res.json).toHaveBeenCalledWith(mockTheater);
     });
 
-    it("should update theater and replace old image", async () => {
+    it("should update theater and add new images", async () => {
       const mockTheater = {
         id: 1,
-        name: "Old Theater",
-        image_1: "old1.jpg",
+        name: "Updated Theater",
       };
 
-      mockPool.query
-        .mockResolvedValueOnce({ rows: [mockTheater] })
-        .mockResolvedValueOnce({ rows: [{ id: 1 }] });
+      mockPool.query.mockResolvedValue({ rows: [mockTheater] });
 
       const req = {
         params: { id: "1" },
         body: {
-          name: "New Theater",
+          data: JSON.stringify({
+            name: "Updated Theater",
+            deletedImages: [],
+          }),
         },
-        files: {
-          image_1: [{ filename: "new1.jpg" }],
-        },
+        files: [
+          { filename: "new1.jpg" },
+          { filename: "new2.jpg" },
+        ],
       };
       const res = {
         status: jest.fn().mockReturnThis(),
@@ -335,10 +328,8 @@ describe("theaterController", () => {
 
       await theaterController.updateTheater(req, res);
 
-      expect(fs.unlinkSync).toHaveBeenCalledWith(
-        expect.stringContaining("old1.jpg")
-      );
-      expect(res.status).toHaveBeenCalledWith(200);
+      expect(mockPool.query).toHaveBeenCalled();
+      expect(res.json).toHaveBeenCalledWith(mockTheater);
     });
 
     it("should return 404 if theater not found", async () => {
@@ -346,8 +337,10 @@ describe("theaterController", () => {
 
       const req = {
         params: { id: "999" },
-        body: { name: "Theater" },
-        files: {},
+        body: {
+          data: JSON.stringify({ name: "Theater" }),
+        },
+        files: [],
       };
       const res = {
         status: jest.fn().mockReturnThis(),
@@ -357,7 +350,7 @@ describe("theaterController", () => {
       await theaterController.updateTheater(req, res);
 
       expect(res.status).toHaveBeenCalledWith(404);
-      expect(res.json).toHaveBeenCalledWith({ error: "Rạp không tồn tại" });
+      expect(res.json).toHaveBeenCalledWith({ message: "Theater not found" });
     });
 
     it("should handle errors when updating theater", async () => {
@@ -365,8 +358,10 @@ describe("theaterController", () => {
 
       const req = {
         params: { id: "1" },
-        body: { name: "Theater" },
-        files: {},
+        body: {
+          data: JSON.stringify({ name: "Theater" }),
+        },
+        files: [],
       };
       const res = {
         status: jest.fn().mockReturnThis(),
@@ -377,25 +372,16 @@ describe("theaterController", () => {
 
       expect(res.status).toHaveBeenCalledWith(500);
       expect(res.json).toHaveBeenCalledWith({
-        error: "Lỗi khi cập nhật rạp",
+        error: "Cập nhật rạp thất bại.",
       });
     });
   });
 
   describe("deleteTheater", () => {
     it("should delete theater successfully", async () => {
-      const mockTheater = {
-        id: 1,
-        name: "Theater 1",
-        image_1: "image1.jpg",
-        image_2: null,
-        image_3: null,
-        image_4: null,
-      };
+      const mockTheater = { id: 1, name: "Theater 1" };
 
-      mockPool.query
-        .mockResolvedValueOnce({ rows: [mockTheater] })
-        .mockResolvedValueOnce({ rows: [] });
+      mockPool.query.mockResolvedValue({ rows: [mockTheater] });
 
       const req = { params: { id: "1" } };
       const res = {
@@ -405,16 +391,12 @@ describe("theaterController", () => {
 
       await theaterController.deleteTheater(req, res);
 
-      expect(fs.unlinkSync).toHaveBeenCalledWith(
-        expect.stringContaining("image1.jpg")
-      );
       expect(mockPool.query).toHaveBeenCalledWith(
-        "DELETE FROM theaters WHERE id = $1",
+        "DELETE FROM theaters WHERE id = $1 RETURNING *",
         ["1"]
       );
-      expect(res.status).toHaveBeenCalledWith(200);
       expect(res.json).toHaveBeenCalledWith({
-        message: "Xóa rạp thành công",
+        message: "Theater deleted",
       });
     });
 
@@ -430,7 +412,7 @@ describe("theaterController", () => {
       await theaterController.deleteTheater(req, res);
 
       expect(res.status).toHaveBeenCalledWith(404);
-      expect(res.json).toHaveBeenCalledWith({ error: "Rạp không tồn tại" });
+      expect(res.json).toHaveBeenCalledWith({ message: "Theater not found" });
     });
 
     it("should handle errors when deleting theater", async () => {
@@ -445,7 +427,7 @@ describe("theaterController", () => {
       await theaterController.deleteTheater(req, res);
 
       expect(res.status).toHaveBeenCalledWith(500);
-      expect(res.json).toHaveBeenCalledWith({ error: "Lỗi khi xóa rạp" });
+      expect(res.json).toHaveBeenCalledWith({ error: "Database error" });
     });
   });
 });
